@@ -8,7 +8,7 @@
     "start": "tsc -p ./tsconfig.json && node -r dotenv/config ./dist/main.js",
     "dev": "tsc -p ./tsconfig.json && node -r dotenv/config ./dist/main.js",
     "build": "tsc -p ./tsconfig.json",
-    "watch": "tsc-watch --noClear -p ./tsconfig.json --onSuccess \"node -r dotenv/config ./dist/main.js\"",
+    "watch": "export DEBUG=\"grammy*\" && tsc-watch --noClear -p ./tsconfig.json --onSuccess \"node -r dotenv/config ./dist/main.js\"",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
