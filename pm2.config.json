@@ -1,0 +1,15 @@
+{
+  "apps": [
+    {
+      "name": "cah-bot",
+      "script": "dist/main.js",
+      "node_args": "-r dotenv/config",
+      "watch": ["dist"],
+      "watch_delay": 1000,
+      "ignore_watch": ["node_modules", "prisma", "src"],
+      "watch_options": {
+        "followSymlinks": false
+      }
+    }
+  ]
+}
