@@ -27,6 +27,26 @@ export function getPlayerList(game: any) {
     .join('\n');
 }
 
+// Helper to format winning sentence
+export function formatWinningSentence(blackCard: any, whiteCards: any[]): string {
+  let text = blackCard.text;
+  const blank = '_____';
+
+  // Replace blanks with white cards
+  whiteCards.forEach(card => {
+    if (text.includes(blank)) {
+      text = text.replace(blank, `**${card.text}**`);
+    }
+  });
+
+  // If no blanks were in the text (or cards remain), append at end
+  if (!blackCard.text.includes(blank)) {
+    text += ' ' + whiteCards.map(c => `**${c.text}**`).join(' ');
+  }
+
+  return text;
+}
+
 // Helper to send hand to player - returns true if successful
 export async function sendHandToPlayer(bot: Bot, userId: number, game: any): Promise<boolean> {
   const player = game.players.get(userId);
@@ -95,7 +115,7 @@ export async function startRound(chatId: number) {
   if (!czar) return;
 
   await bot.api.sendMessage(chatId,
-    `<b>Round ${game.round}</b>\n\nCzar: ${czar.name}\n\n<b>Black Card:</b>\n${game.currentBlackCard?.text}\n\nCheck your PMs to play!`,
+    `<b>Round ${game.round}/${game.totalRounds}</b>\n\nCzar: ${czar.name}\n\n<b>Black Card:</b>\n${game.currentBlackCard?.text}\n\nCheck your PMs to play!`,
     { parse_mode: 'HTML' }
   );
 
@@ -132,8 +152,19 @@ export async function startJudging(chatId: number) {
   const game = gameManager.getGame(chatId);
   if (!game) return;
 
+  // Notify group that judging is happening
+  await bot.api.sendMessage(chatId,
+    `<b>All picks are in!</b>\n\nWaiting for the Czar to choose a winner...`,
+    { parse_mode: 'HTML' }
+  );
+
+  // Find the czar
+  const czar = Array.from(game.players.values()).find((p: any) => p.isCzar);
+  if (!czar) return;
+
+  // Send judging UI to czar's private message
   const candidates = game.getJudgeCandidates();
-  let text = `<b>All picks are in!</b>\n\nCzar, choose a winner:\n\n<b>Black Card:</b>\n${game.currentBlackCard?.text}\n\n`;
+  let text = `<b>Time to Judge! (Round ${game.round}/${game.totalRounds})</b>\n\n<b>Black Card:</b>\n${game.currentBlackCard?.text}\n\nChoose the winning combination:\n\n`;
 
   const keyboard = new InlineKeyboard();
 
@@ -144,6 +175,37 @@ export async function startJudging(chatId: number) {
     if ((i + 1) % 3 === 0) keyboard.row();
   });
 
-  await bot.api.sendMessage(chatId, text, { reply_markup: keyboard, parse_mode: 'HTML' });
+  try {
+    await bot.api.sendMessage(czar.id, text, { reply_markup: keyboard, parse_mode: 'HTML' });
+  } catch (e: any) {
+    // If czar can't receive PMs, notify the group
+    if (e.error_code === 403) {
+      const username = await getBotUsername();
+      const mention = czar.username ? `@${czar.username}` : czar.name;
+      await bot.api.sendMessage(chatId,
+        `⚠️ <b>Czar can't receive private messages!</b>\n\n${mention}: You need to start a private conversation with me first.\n\nClick here: @${username} or search for me and send /start\n\nThen we can continue the game.`,
+        { parse_mode: 'HTML' }
+      );
+    } else {
+      logger.error(`Failed to send judging UI to czar ${czar.id}:`, e);
+    }
+  }
+}
+
+// Helper to announce the winner with full sentence in group
+export async function announceWinner(chatId: number, winner: any, game: any) {
+  if (!game.lastWinningSubmission || !game.currentBlackCard) return;
+
+  const winningSentence = formatWinningSentence(
+    game.currentBlackCard,
+    game.lastWinningSubmission.cards
+  );
+
+  let message = `🏆 <b>Winner: ${winner.name}!</b>\n\n`;
+  message += `${winningSentence}\n\n`;
+  message += `<b>Scores:</b>\n${getPlayerList(game)}\n\n`;
+  message += `<i>Round ${game.round}/${game.totalRounds} complete</i>`;
+
+  await bot.api.sendMessage(chatId, message, { parse_mode: 'HTML' });
 }
 

@@ -9,6 +9,8 @@ export class Game {
   public whiteDeck: WhiteCard[] = [];
   public currentBlackCard: BlackCard | null = null;
   public round: number = 0;
+  public totalRounds: number = 0;
+  public lastWinningSubmission: { playerId: number, cards: WhiteCard[] } | null = null;
   public config: GameConfig;
 
   constructor(config: GameConfig, allPacks: any[]) {
@@ -73,6 +75,7 @@ export class Game {
   public startGame(): boolean {
     if (this.players.size < 3) return false; // Need at least 3 players
     this.state = GameState.PLAYING;
+    this.totalRounds = this.players.size; // One round per player
     this.dealInitialHands();
     this.startRound();
     return true;
@@ -169,6 +172,11 @@ export class Game {
     const winner = this.players.get(winnerPlayerId);
     if (winner) {
       winner.score++;
+      // Store the winning submission for display
+      this.lastWinningSubmission = {
+        playerId: winner.id,
+        cards: [...winner.selectedCards]
+      };
     }
 
     // Replenish hands
@@ -179,8 +187,8 @@ export class Game {
       }
     });
 
-    // Check win condition
-    if (winner && winner.score >= this.config.scoreLimit) {
+    // Check win condition - game ends after totalRounds
+    if (this.round >= this.totalRounds) {
       this.state = GameState.ENDED;
     } else {
       this.startRound();

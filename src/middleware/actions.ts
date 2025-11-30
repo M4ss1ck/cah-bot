@@ -1,6 +1,6 @@
 import { Composer } from "grammy";
 import { gameManager } from "../config/index.js";
-import { startJudging, startRound, getPlayerList } from "../utils/index.js";
+import { startJudging, startRound, getPlayerList, announceWinner } from "../utils/index.js";
 import { GameState } from "../game/types.js";
 
 const actions = new Composer();
@@ -33,6 +33,11 @@ actions.callbackQuery(/^judge:(-?\d+):(\d+)$/, async ctx => {
 
   if (!game) return ctx.answerCallbackQuery('Game not found.');
 
+  // Verify this is happening in a private chat
+  if (ctx.chat?.type !== 'private') {
+    return ctx.answerCallbackQuery('Judging must happen in private chat!');
+  }
+
   const player = game.players.get(ctx.from.id);
   if (!player || !player.isCzar) {
     return ctx.answerCallbackQuery('Only the Czar can judge!');
@@ -40,11 +45,23 @@ actions.callbackQuery(/^judge:(-?\d+):(\d+)$/, async ctx => {
 
   const winner = game.judgeWinner(winnerId);
   if (winner) {
-    await ctx.editMessageText(`Winner selected!`);
-    await ctx.reply(`<b>${winner.name}</b> wins the round!\n\nScores:\n${getPlayerList(game)}`, { parse_mode: 'HTML' });
+    // Confirm to czar in private chat
+    await ctx.editMessageText(`✅ You selected <b>${winner.name}</b> as the winner!`, { parse_mode: 'HTML' });
+    await ctx.answerCallbackQuery('Winner selected!');
+
+    // Announce in group with full sentence
+    await announceWinner(gameId, winner, game);
 
     if (game.state === GameState.ENDED) {
-      await ctx.reply(`<b>GAME OVER!</b>\n\n${winner.name} is the champion!`, { parse_mode: 'HTML' });
+      // Find overall winner (highest score)
+      const players = Array.from(game.players.values());
+      players.sort((a, b) => b.score - a.score);
+      const champion = players[0];
+
+      await ctx.api.sendMessage(gameId,
+        `🎉 <b>GAME OVER!</b>\n\n${champion.name} is the champion with ${champion.score} points!\n\nFinal Scores:\n${getPlayerList(game)}`,
+        { parse_mode: 'HTML' }
+      );
       gameManager.removeGame(gameId);
     } else {
       // Start next round after delay
