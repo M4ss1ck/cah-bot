@@ -77,4 +77,8 @@ export class GameManager {
       this.games.delete(chatId);
     }
   }
+
+  public getAllGames(): Game[] {
+    return Array.from(this.games.values());
+  }
 }

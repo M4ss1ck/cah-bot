@@ -25,6 +25,7 @@ export interface Player {
   hand: WhiteCard[];
   selectedCards: WhiteCard[]; // Cards selected for the current round
   isCzar: boolean;
+  canReceivePM: boolean; // Whether the player can receive private messages from the bot
 }
 
 export enum GameState {

@@ -9,8 +9,7 @@ export class Game {
   public whiteDeck: WhiteCard[] = [];
   public currentBlackCard: BlackCard | null = null;
   public round: number = 0;
-
-  private config: GameConfig;
+  public config: GameConfig;
 
   constructor(config: GameConfig, allPacks: any[]) {
     this.id = config.chatId;
@@ -58,7 +57,8 @@ export class Game {
       score: 0,
       hand: [],
       selectedCards: [],
-      isCzar: false
+      isCzar: false,
+      canReceivePM: false
     });
     return true;
   }

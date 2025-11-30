@@ -3,6 +3,23 @@ import { InlineKeyboard } from "grammy";
 import { logger } from "../logger/index.js";
 import { bot, gameManager } from "../config/index.js";
 
+// Cache bot info
+let botUsername: string | null = null;
+
+// Get bot username for deep links
+async function getBotUsername(): Promise<string> {
+  if (botUsername) return botUsername;
+
+  try {
+    const me = await bot.api.getMe();
+    botUsername = me.username;
+    return me.username;
+  } catch (e) {
+    logger.error('Failed to get bot info:', e);
+    return 'bot';
+  }
+}
+
 // Helper to format player list
 export function getPlayerList(game: any) {
   return Array.from(game.players.values())
@@ -10,10 +27,10 @@ export function getPlayerList(game: any) {
     .join('\n');
 }
 
-// Helper to send hand to player
-export async function sendHandToPlayer(bot: Bot, userId: number, game: any) {
+// Helper to send hand to player - returns true if successful
+export async function sendHandToPlayer(bot: Bot, userId: number, game: any): Promise<boolean> {
   const player = game.players.get(userId);
-  if (!player) return;
+  if (!player) return false;
 
   let text = `<b>Round ${game.round}</b>\n\n`;
   text += `<b>Black Card:</b>\n${game.currentBlackCard.text}\n\n`;
@@ -29,8 +46,43 @@ export async function sendHandToPlayer(bot: Bot, userId: number, game: any) {
 
   try {
     await bot.api.sendMessage(userId, text, { reply_markup: keyboard, parse_mode: 'HTML' });
-  } catch (e) {
+    // Successfully sent - mark player as able to receive PMs
+    player.canReceivePM = true;
+    return true;
+  } catch (e: any) {
+    // Check if it's a 403 Forbidden error (user hasn't started conversation with bot)
+    if (e.error_code === 403) {
+      logger.warn(`Player ${userId} (${player.name}) hasn't started a conversation with the bot`);
+      player.canReceivePM = false;
+      return false;
+    }
+    // Other errors
     logger.error(`Failed to send hand to ${userId}:`, e);
+    return false;
+  }
+}
+
+// Helper to notify players who need to start a conversation with the bot
+async function notifyPlayersToStartConversation(chatId: number, playerIds: number[], game: any) {
+  if (playerIds.length === 0) return;
+
+  const username = await getBotUsername();
+  const playerMentions = playerIds
+    .map(id => {
+      const player = game.players.get(id);
+      return player?.username ? `@${player.username}` : player?.name || 'Player';
+    })
+    .join(', ');
+
+  const message =
+    `⚠️ <b>Unable to send cards to some players!</b>\n\n` +
+    `${playerMentions}: You need to start a private conversation with me first.\n\n` +
+    `Click here: @${username} or search for me and send /start`;
+
+  try {
+    await bot.api.sendMessage(chatId, message, { parse_mode: 'HTML' });
+  } catch (e) {
+    logger.error(`Failed to send PM notification to group ${chatId}:`, e);
   }
 }
 
@@ -47,13 +99,32 @@ export async function startRound(chatId: number) {
     { parse_mode: 'HTML' }
   );
 
-  // Send hands to players
+  // Send hands to players and track failures
+  const failedPlayers: number[] = [];
+
   for (const player of game.players.values()) {
     if (!player.isCzar) {
-      await sendHandToPlayer(bot, player.id, game);
+      const success = await sendHandToPlayer(bot, player.id, game);
+      if (!success) {
+        failedPlayers.push(player.id);
+      }
     } else {
-      bot.api.sendMessage(player.id, `You are the Czar this round! Wait for players to pick.`).catch(() => { });
+      // Try to notify czar
+      try {
+        await bot.api.sendMessage(player.id, `You are the Czar this round! Wait for players to pick.`);
+        player.canReceivePM = true;
+      } catch (e: any) {
+        if (e.error_code === 403) {
+          player.canReceivePM = false;
+          failedPlayers.push(player.id);
+        }
+      }
     }
+  }
+
+  // Notify group about players who need to start a conversation
+  if (failedPlayers.length > 0) {
+    await notifyPlayersToStartConversation(chatId, failedPlayers, game);
   }
 }
 
@@ -75,3 +146,4 @@ export async function startJudging(chatId: number) {
 
   await bot.api.sendMessage(chatId, text, { reply_markup: keyboard, parse_mode: 'HTML' });
 }
+

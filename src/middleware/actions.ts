@@ -108,5 +108,32 @@ actions.callbackQuery('leave_game', async ctx => {
   }
 });
 
+actions.callbackQuery('start_game_button', async ctx => {
+  const game = gameManager.getGame(ctx.chat!.id);
+  if (!game) {
+    return ctx.answerCallbackQuery('No active game found.');
+  }
+
+  // Check if user is the game creator
+  if (game.config.creatorId !== ctx.from.id) {
+    return ctx.answerCallbackQuery('Only the game creator can start the game!');
+  }
+
+  if (game.players.size < 3) {
+    return ctx.answerCallbackQuery('Need at least 3 players to start.');
+  }
+
+  if (game.state !== GameState.LOBBY) {
+    return ctx.answerCallbackQuery('Game already started.');
+  }
+
+  await ctx.answerCallbackQuery('Starting game!');
+
+  if (game.startGame()) {
+    await ctx.editMessageText(`<b>Game starting! Round 1.</b>`, { parse_mode: 'HTML' });
+    await startRound(ctx.chat!.id);
+  }
+});
+
 export default actions;
 
