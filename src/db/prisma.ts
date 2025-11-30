@@ -1,15 +1,11 @@
-import { PrismaClient } from '@prisma/client'
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3"
+import { PrismaClient } from "../generated/prisma/client.js"
 
-declare global {
-    // allow global `var` declarations
-    // eslint-disable-next-line no-var
-    var prisma: PrismaClient | undefined
-}
+const databaseUrl = (process.env.DATABASE_URL || 'file:./dev.db').trim()
 
-export const prisma =
-    global.prisma ||
-    new PrismaClient({
-        log: ['query'],
-    })
-
-if (process.env.NODE_ENV !== 'production') global.prisma = prisma
+const adapter = new PrismaBetterSqlite3({
+    url: databaseUrl,
+})
+export const prisma = new PrismaClient({
+    adapter,
+})

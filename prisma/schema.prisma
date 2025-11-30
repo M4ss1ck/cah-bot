@@ -2,36 +2,47 @@
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
-  provider = "prisma-client-js"
+  provider   = "prisma-client"
+  output     = "../src/generated/prisma"
+  engineType = "client"
 }
 
 datasource db {
   provider = "sqlite"
-  url      = env("DATABASE_URL")
 }
 
 model Game {
-  id          Int      @id @default(autoincrement())
-  type        String
-  chat        String
-  creator     String
-  pack        Int
-  playerLimit Int
-  roundLimit  Int
-  players     Player[]
-  results     Result[]
+  chatId    BigInt @id
+  creatorId BigInt
+  state     String // "LOBBY", "PLAYING", "JUDGING"
+  round     Int    @default(0)
+
+  // Current Round State
+  currentBlackCard String? // JSON string
+
+  // Config
+  maxPlayers Int
+  scoreLimit Int
+  packs      String // JSON string of pack indices
+
+  players Player[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Player {
-  id     String  @id
-  score  Int
-  banned Boolean @default(false)
-  games  Game[]
-}
+  userId BigInt
+  gameId BigInt
+  game   Game   @relation(fields: [gameId], references: [chatId], onDelete: Cascade)
 
-model Result {
-  id     String @id @default(cuid())
-  text   String
-  game   Game   @relation(fields: [gameId], references: [id])
-  gameId Int
+  name     String
+  username String?
+  score    Int     @default(0)
+  isCzar   Boolean @default(false)
+
+  hand     String // JSON string of WhiteCard[]
+  selected String // JSON string of WhiteCard[]
+
+  @@id([userId, gameId])
 }

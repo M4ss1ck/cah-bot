@@ -5,10 +5,10 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "start": "tsc -p ./tsconfig.json && node -r dotenv/config ./dist/main.js",
-    "dev": "tsc -p ./tsconfig.json && node -r dotenv/config ./dist/main.js",
-    "build": "tsc -p ./tsconfig.json",
-    "watch": "export DEBUG=\"grammy*\" && tsc-watch --noClear -p ./tsconfig.json --onSuccess \"node -r dotenv/config ./dist/main.js\"",
+    "start": "yarn build && node -r dotenv/config ./dist/main.js",
+    "dev": "yarn build && node -r dotenv/config ./dist/main.js",
+    "build": "tsc -p ./tsconfig.json && cp src/data/cah-cards-full.json dist/data/",
+    "watch": "export DEBUG=\"grammy*\" && tsc-watch --noClear -p ./tsconfig.json --onSuccess \"cp src/data/cah-cards-full.json dist/data/ && node -r dotenv/config ./dist/main.js\"",
     "studio": "prisma studio",
     "prisma-generate": "prisma generate",
     "prisma-format": "prisma format",
@@ -19,16 +19,20 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@prisma/client": "^4.10.1",
-    "dotenv": "^16.0.3",
-    "grammy": "^1.14.1",
+    "@prisma/adapter-better-sqlite3": "^7.0.1",
+    "@prisma/client": "^7.0.1",
+    "better-sqlite3": "^12.5.0",
+    "dotenv": "^17.2.3",
+    "grammy": "^1.38.4",
     "signale": "^1.4.0"
   },
   "devDependencies": {
-    "@types/node": "^18.14.0",
-    "@types/signale": "^1.4.4",
-    "prisma": "^4.10.1",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^24.10.1",
+    "@types/signale": "^1.4.7",
+    "prisma": "^7.0.1",
     "tsc-watch": "^6.0.0",
-    "typescript": "^4.9.5"
-  }
+    "typescript": "^5.9.3"
+  },
+  "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e"
 }
